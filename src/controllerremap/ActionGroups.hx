@@ -2,7 +2,7 @@ package controllerremap;
 
 /** Editor-only grouping. Action IDs and runtime binding behavior stay unchanged. */
 class ActionGroups {
-    public static var labels(default,null):Array<String>=["All actions","Movement","Attacks","Menus","Items","Camera","Other"];
+    public static var labels(default,null):Array<String>=["All Bindings","Movement","Attacks","Menus","Items","Camera","Other"];
     public static var descriptions(default,null):Array<String>=[
         "All controller actions, including advanced bindings.",
         "Movement, jumping, dodging, mounting and respawning.",

@@ -97,11 +97,11 @@ class BindingTools {
         if(UiMenus.item("Tooltips",true,Help.tooltips))Help.tooltips=!Help.tooltips;
     }
     static function drawFile():Void {
-        if(UiMenus.item("Close window"))closeRequested=true;
+        if(UiMenus.item("Close Window"))closeRequested=true;
     }
     static function drawView():Void {
-        if(UiMenus.item("Profiles panel"))openProfilesRequested=true;
-        if(UiMenus.item("Button lookup panel"))showLookup=true;
+        if(UiMenus.item("Profiles Panel"))openProfilesRequested=true;
+        if(UiMenus.item("Button Lookup Panel"))showLookup=true;
     }
     public static function actionContext(id:String):Void {
         if(UiMenus.openForItem("##actionContext")){contextAction=id;if(Remap.pendingEdit==null)selectId=id;}
@@ -111,15 +111,15 @@ class BindingTools {
     static function drawActionMenu():Void {
         if(contextAction==""){ImGui.closeCurrentPopup();return;}
         var editable=Remap.pendingEdit==null;
-        if(UiMenus.item("Edit bindings",editable))selectId=contextAction;
-        if(UiMenus.item("Show button uses",firstButtons.exists(contextAction))){button=firstButtons.get(contextAction);showLookup=true;dirty=true;}
+        if(UiMenus.item("Edit Bindings",editable))selectId=contextAction;
+        if(UiMenus.item("Show Button Uses",firstButtons.exists(contextAction))){button=firstButtons.get(contextAction);showLookup=true;dirty=true;}
         ImGui.separator();
-        if(UiMenus.item("Remove mode holds",editable&&hasMode.get(contextAction)==true))post("direct",contextAction);
-        UiMenus.menu("Unbind controller action...",clearFn,editable);
-        UiMenus.menu("Restore original binding...",resetFn,editable);
+        if(UiMenus.item("Remove Mode Holds",editable&&hasMode.get(contextAction)==true))post("direct",contextAction);
+        UiMenus.menu("Unbind Controller Action...",clearFn,editable);
+        UiMenus.menu("Restore Original Binding...",resetFn,editable);
     }
-    static function confirmClear():Void {if(UiMenus.item("Confirm unbind"))post("clear",contextAction);}
-    static function confirmReset():Void {if(UiMenus.item("Confirm restore action"))post("reset",contextAction);}
+    static function confirmClear():Void {if(UiMenus.item("Confirm Unbind"))post("clear",contextAction);}
+    static function confirmReset():Void {if(UiMenus.item("Confirm Restore Action"))post("reset",contextAction);}
     public static function profileContext(name:String):Void {
         if(UiMenus.openForItem("##profileContext")){contextProfile=name;selectProfile=name;}
         UiMenus.popup("##profileContext",profileFn);
@@ -127,21 +127,21 @@ class BindingTools {
     static function drawProfileMenu():Void {
         if(contextProfile==""){ImGui.closeCurrentPopup();return;}
         var enabled=Remap.pendingEdit==null;
-        UiMenus.menu("Load profile...",loadFn,enabled);
-        UiMenus.menu("Save current layout here...",saveFn,enabled&&!editorDraft);
-        UiMenus.menu("Delete profile...",deleteFn,enabled);
+        UiMenus.menu("Load Profile...",loadFn,enabled);
+        UiMenus.menu("Save Current Layout Here...",saveFn,enabled&&!editorDraft);
+        UiMenus.menu("Delete Profile...",deleteFn,enabled);
     }
     static function confirmLoad():Void {if(UiMenus.item(Remap.dirty?"Confirm replace unsaved layout":"Load this profile"))post("loadProfile",contextProfile);}
-    static function confirmSave():Void {if(UiMenus.item("Confirm overwrite profile"))post("saveProfile",contextProfile);}
-    static function confirmDelete():Void {if(UiMenus.item("Confirm delete saved file"))post("deleteProfile",contextProfile);}
+    static function confirmSave():Void {if(UiMenus.item("Confirm Overwrite Profile"))post("saveProfile",contextProfile);}
+    static function confirmDelete():Void {if(UiMenus.item("Confirm Delete Saved File"))post("deleteProfile",contextProfile);}
     public static function alternativeContext(index:Int,padIndex:Int):Void {
         if(UiMenus.openForItem("##alternativeContext")){contextIndex=index;contextButton=padIndex;alternativeAction=selectedAction;}
         UiMenus.popup("##alternativeContext",alternativeFn);
     }
     static function drawAlternativeMenu():Void {
         if(contextIndex<0){ImGui.closeCurrentPopup();return;}
-        if(UiMenus.item("Show every use of this button")){button=contextButton;showLookup=true;dirty=true;}
-        if(UiMenus.item("Remove this alternative",Remap.pendingEdit==null))removeAlternative=contextIndex;
+        if(UiMenus.item("Show Every Use Of This Button")){button=contextButton;showLookup=true;dirty=true;}
+        if(UiMenus.item("Remove This Alternative",Remap.pendingEdit==null))removeAlternative=contextIndex;
     }
     public static function drawFloatingLookup():Void {
         ImGui.getContentRegionAvail(panelAvail);
@@ -157,11 +157,11 @@ class BindingTools {
     }
     static function drawPalette():Void {
         UiChrome.centeredHeader("Controller",38);UiChrome.gap(12);
-        UiChrome.subHeader("Face buttons");drawKeys(0,4);UiChrome.gap(12);
-        UiChrome.subHeader("Shoulders / triggers");drawKeys(4,8);UiChrome.gap(12);
+        UiChrome.subHeader("Face Buttons");drawKeys(0,4);UiChrome.gap(12);
+        UiChrome.subHeader("Shoulders / Triggers");drawKeys(4,8);UiChrome.gap(12);
         UiChrome.subHeader("D-pad");drawKeys(12,16);UiChrome.gap(12);
-        if(UiChrome.groupHeader("Other buttons##lookupOther"))drawKeys(8,12);
-        if(UiChrome.groupHeader("Stick directions##lookupSticks"))drawKeys(16,24);
+        if(UiChrome.groupHeader("Other Buttons##lookupOther"))drawKeys(8,12);
+        if(UiChrome.groupHeader("Stick Directions##lookupSticks"))drawKeys(16,24);
         if(Help.show){UiChrome.gap(12);note("Select to inspect; drag to assign.");}
         ControllerScroll.apply();
     }
@@ -176,7 +176,7 @@ class BindingTools {
     static function drawUses():Void {
         UiChrome.centeredHeader("Assignments",38);UiChrome.gap(12);
         if(UiChrome.navButton("Layout##lookupSource",!actual,size)){actual=false;dirty=true;}
-        ImGui.sameLine(0,8);if(UiChrome.navButton("Game now##lookupSource",actual,size)){actual=true;dirty=true;}
+        ImGui.sameLine(0,8);if(UiChrome.navButton("Game Now##lookupSource",actual,size)){actual=true;dirty=true;}
         UiChrome.gap(12);ImGui.textUnformatted(summary);
         note(actual?"All contexts, modifiers and mode holds.":(Remap.enabled?"Configured controller layout.":"Overrides off. Showing the configured layout."));UiChrome.gap(8);
         ImGui.getContentRegionAvail(listSize);listSize.y=Math.max(128,listSize.y);UiScope.child("##buttonUses",listSize,listFn);

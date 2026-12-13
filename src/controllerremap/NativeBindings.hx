@@ -22,6 +22,70 @@ class NativeBindings {
             }
         }catch(_:Dynamic){}
     }
+    // Pick a single source for a whole session. Never change sources after an
+    // override write, as that could hide a failed read-back.
+    public static var direct:Bool = false;
+    public static var catalogIds(default,null):Bool = false;
+    static function arrayBase(value:Dynamic):hl.types.ArrayBase {
+        if(value==null)return null;
+        if(Std.isOfType(value,hl.types.ArrayDyn)){
+            var wrapper:hl.types.ArrayDyn=cast value;
+            return @:privateAccess wrapper.array;
+        }
+        return cast value;
+    }
+
+    public static function entries(id:String):Array<Dynamic> {
+        var list:hl.types.ArrayBase = direct ? arrayBase(lib.Input.defaultBinds.get(id)) : lib.Input.getBindings(id);
+        if(list==null || list.length<0 || list.length>32)throw "Unreadable bindings for "+id;
+        var out:Array<Dynamic>=[];
+        for(i in 0...list.length) out.push(list.getDyn(i));
+        if(direct){
+            // v7 bytecode copies defaults, then replaces only index zero when a user array exists.
+            var users=lib.Input.userBinds;
+            var user:hl.types.ArrayBase=users==null?null:arrayBase(users.get(id));
+            if(user!=null)out[0]=user.length==0?null:user.getDyn(0);
+        }
+        return out;
+    }
+
+    public static inline function field(raw:Dynamic,key:String):Dynamic {
+        return HlxRuntime.resolveField(raw,key);
+    }
+
+    public static function actionIds():Array<String> {
+        catalogIds=false;
+        var defaults=lib.Input.defaultBinds;
+        if(defaults==null||lib.Input.userBinds==null)return [];
+        var ids:Array<String>=[];
+        var seen=new Map<String,Bool>();
+        function add(raw:String):Void {
+            var id=controllerremap.ui.ByteUtil.materialize(raw);
+            if(id!=""&&!seen.exists(id)&&defaults.get(id)!=null){seen.set(id,true);ids.push(id);}
+        }
+        var reason="";
+        try {
+            var it=defaults.keys();
+            var count=0;
+            while(it!=null&&it.hasNext()){
+                if(++count>1024)throw "Native key count exceeded limit";
+                add(it.next());
+            }
+        }catch(e:Dynamic){ids=[];seen=new Map();reason=Std.string(e);}
+        if(ids.length==0){
+            catalogIds=true;
+            // A native iterator can be unavailable across the HLX boundary.
+            // Only use catalog IDs that have actual live default arrays.
+            var data=HlxRuntime.resolveStaticField(HlxRuntime.resolveType("Data"),"input");
+            var all:hl.types.ArrayBase=data==null?null:arrayBase(field(data,"all"));
+            if(all!=null && all.length>0 && all.length<=1024)
+                for(i in 0...all.length){var row=all.getDyn(i);if(row!=null)add(cast field(row,"id"));}
+            if(ids.length==0 && reason!="")throw "Action list: "+reason;
+        }
+        ids.sort(function(a,b)return a<b?-1:(a>b?1:0));
+        return ids;
+    }
+
     var defaults:hlx.std.haxe.ds.StringMap;
     var session:OverrideSession<Dynamic>;
     var oldModes:hlx.std.haxe.ds.IntMap;
@@ -55,13 +119,9 @@ class NativeBindings {
             for(id in actions.keys()){
                 var raw=defaults.get(id);
                 if(raw==null)throw "No native defaults for "+id;
-                var list=lib.Input.getBindings(id);
-                if(list==null)throw "Cannot read native bindings for "+id;
-                if(list.length<0||list.length>32)throw "Invalid native binding list";
                 var next:Array<NativeBind>=[];
-                for(i in 0...list.length){
-                    var b:Dynamic=list.getDyn(i);
-                    if(b!=null&&HlxRuntime.resolveField(b,"padCode")==null&&HlxRuntime.resolveField(b,"code")!=null)next.push(cast b);
+                for(b in entries(id)){
+                    if(b!=null&&field(b,"padCode")==null&&field(b,"code")!=null)next.push(cast b);
                 }
                 // The user's keyboard rebind always replaces index 0. Give it a
                 // keyboard slot even for formerly pad-only actions.
@@ -83,11 +143,9 @@ class NativeBindings {
         // Mode blocking caches the binding objects, so it must follow replacements.
         var groups:Map<Int,Array<NativeBind>>=new Map();
         for(id in ids){
-            var list=lib.Input.getBindings(id);
-            if(list==null||list.length<0||list.length>32)throw "Cannot rebuild input modes";
-            for(i in 0...list.length){
-                var b=list.getDyn(i);if(b==null)continue;
-                var mode:Dynamic=HlxRuntime.resolveField(b,"mode");
+            for(b in entries(id)){
+                if(b==null)continue;
+                var mode:Dynamic=field(b,"mode");
                 if(mode==null)continue;
                 if(!Std.isOfType(mode,Int))throw "Invalid native input mode";
                 if(!groups.exists(mode))groups.set(mode,[]);

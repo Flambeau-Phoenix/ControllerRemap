@@ -29,8 +29,8 @@ import controllerremap.ui.PopupLifetime;
 class ModEntry {
     static inline var MAX_EDIT=4;
     static inline var MAIN="Controller Remap###ControllerRemap";
-    static inline var PROFILES_WINDOW="Controller profiles###ControllerRemap.Profiles";
-    static inline var LOOKUP_WINDOW="Button lookup###ControllerRemap.Lookup";
+    static inline var PROFILES_WINDOW="Controller Profiles###ControllerRemap.Profiles";
+    static inline var LOOKUP_WINDOW="Button Lookup###ControllerRemap.Lookup";
     static var profilesOpen:BoolRef;static var lookupOpen:BoolRef;
     static var mainBodyFn:Void->Void;static var profilesWindowFn:Void->Void;static var lookupWindowFn:Void->Void;
     static var profileIndexFn:Int->Void;static var swapIndexFn:Int->Void;
@@ -44,23 +44,24 @@ class ModEntry {
     static var winSize:ImVec2;static var avail:ImVec2;static var leftSize:ImVec2;static var rightSize:ImVec2;
     static var listSize:ImVec2;static var btnSmall:ImVec2;static var btnMid:ImVec2;static var btnWide:ImVec2;static var zero:ImVec2;
     static var leftFn:Void->Void;static var rightFn:Void->Void;static var windowFn:Void->Void;static var listFn:Void->Void;
-    static var styledFn:Void->Void;static var bindingFn:Void->Void;static var profileCardFn:Void->Void;static var controllerFn:Void->Void;
-    static var bindingSize:ImVec2;static var profileSize:ImVec2;static var controllerSize:ImVec2;static var actionSize:ImVec2;
+    static var styledFn:Void->Void;static var bindingFn:Void->Void;static var controllerFn:Void->Void;
+    static var bindingSize:ImVec2;static var controllerSize:ImVec2;static var actionSize:ImVec2;
     static var cardAvail:ImVec2;static var clearSize:ImVec2;
     static var swapSearch:Text;static var swapQuery="";static var swapTarget="";static var pendingExchange="";
     static var swapRows:Array<Int>=[];static var swapDirty=true;static var swapRevision=-1;
-    static var editCaption="";static var editFamily="";static var swapCaption="Choose another action";static var swapPreview="";
+    static var editCaption="";static var editFamily="";static var swapCaption="Choose Another Binding";static var swapPreview="";
     static var profileSummary="";
     static var editModeHint="";static var editSkill=false;static var pendingRemoveMode=false;
     static var canSave=false;static var saveExists=false;static var nameDirty=true;static var filterActive=false;
-    static var bindingHeight:Single=352;static var profileHeight:Single=300;
+    static var bindingHeight:Single=352;
+    static var profilePanelFocus=false;
     static var editorFocus=new EditorFocus();static var selectIntoEditor=false;
     static var focusRowIndex=0;static var pendingCategoryFocus=false;
     static var categoryFocusIndex=0;static var categoryAnchorIndex=0;
     static var legendSize:ImVec2;static var legendFn:Void->Void;
     static var banner:BannerArt;
     static var pendingSelectId="";static var pendingResolve=-1;static var draftAlternative=-1;
-    static var scrollToEditor=false;static var scrollToProfiles=false;static var scrollToController=false;
+    static var scrollToEditor=false;static var scrollToController=false;
     static var actionsTab:ImVec2;static var lookupTab:ImVec2;
 
     // retained workflow state
@@ -86,9 +87,13 @@ class ModEntry {
     static var pointer=new ControllerPointer();
     static var pendingListen=-1;static var captureAction="";static var captureRevision=-1;
     static var listenSize:ImVec2;static var profileButton:ImVec2;
+    static var profileManageSize:ImVec2;static var profileShareSize:ImVec2;
+    static var profileLoadSize:ImVec2;
+    static var profileSplitShare=false;static var pendingCopy=false;
+    static var profileMenuFn:Void->Void;static var profileShareFn:Void->Void;
     static var nameMode="";static var nameSource="";static var pendingNameMode="";
     static var pendingRename="";static var pendingImport=false;static var pendingExport=false;
-    static var profileCaption="Choose profile";static var controllerHint="";
+    static var profileCaption="Choose Profile";static var controllerHint="";
     // queued clicks, handled in observe()
     static var pendingSelect=-1;static var pendingApply=false;static var pendingReset=false;static var pendingSave=false;
     static var pendingLoad=false;static var pendingRefresh=false;static var pendingClear=false;
@@ -104,18 +109,24 @@ class ModEntry {
         // Solid dark panel with a gold accent; opacity 1 so the window never shows the game through it.
         ThemePalette.applyHost(0x15131B,0x26222F,0xC9A24B,0xEFE9DA,1.0);
         UiChrome.init();ToolWindow.init();EnhancedText.init();DragDropHelper.init(Remap.PADS);ConflictDialog.init();ControllerView.init();
-        ToolWindow.register(MAIN,1000,780,960,600);
-        ToolWindow.register(PROFILES_WINDOW,620,560,520,420);
+        // Apply the larger starting size even when an older ImGui layout was saved.
+        // Once leaves subsequent manual resizing alone for the rest of the session.
+        ToolWindow.register(MAIN,1400,900,960,600,imgui.Enums.ImGuiCond.Once);
+        ToolWindow.register(PROFILES_WINDOW,620,340,520,300);
         ToolWindow.register(LOOKUP_WINDOW,840,680,760,520);
         profilesOpen=new BoolRef(false);lookupOpen=new BoolRef(false);
         mainBodyFn=drawWindow;profilesWindowFn=drawProfilesWindow;lookupWindowFn=drawLookupWindow;
         profileIndexFn=drawProfileIndex;swapIndexFn=drawSwapIndex;
         ReleaseChrome.init();
+        ButtonArt.init();ProfileHeader.init();ControllerPrompts.init();
         BindingTools.init();
         open=new BoolRef(false);enabledRef=new BoolRef(true);swapRef=new BoolRef(false);
         windowInput=new WindowInput();
-        controller=new ControllerInput();listenSize=ImGui.vec2(90,30);profileButton=ImGui.vec2(104,30);
-        legendSize=ImGui.vec2(0,62);legendFn=drawLegend;
+        controller=new ControllerInput();listenSize=ImGui.vec2(104,30);profileButton=ImGui.vec2(120,30);
+        profileManageSize=ImGui.vec2(112,30);profileShareSize=ImGui.vec2(148,30);
+        profileLoadSize=ImGui.vec2(120,30);
+        profileMenuFn=drawProfileManagementItems;profileShareFn=drawProfileShareItems;
+        legendSize=ImGui.vec2(0,68);legendFn=drawLegend;
         banner=new BannerArt();
         filter=new Text(64);name=new Text(48);padFilter=new Text(32);swapSearch=new Text(64);
         padSearch=[for(p in Remap.PADS)p.toLowerCase()];
@@ -123,11 +134,11 @@ class ModEntry {
         minSize=ImGui.vec2(940,560);maxSize=ImGui.vec2(10000,10000);
         groupButton=ImGui.vec2(144,30);
         actionsTab=ImGui.vec2(144,30);lookupTab=ImGui.vec2(144,30);
-        winSize=ImGui.vec2(1000,760);avail=ImGui.vec2(0,0);leftSize=ImGui.vec2(0,0);rightSize=ImGui.vec2(0,0);
-        bindingSize=ImGui.vec2(0,0);profileSize=ImGui.vec2(0,0);controllerSize=ImGui.vec2(0,0);actionSize=ImGui.vec2(0,28);cardAvail=ImGui.vec2(0,0);clearSize=ImGui.vec2(144,30);
+        winSize=ImGui.vec2(1400,900);avail=ImGui.vec2(0,0);leftSize=ImGui.vec2(0,0);rightSize=ImGui.vec2(0,0);
+        bindingSize=ImGui.vec2(0,0);controllerSize=ImGui.vec2(0,0);actionSize=ImGui.vec2(0,28);cardAvail=ImGui.vec2(0,0);clearSize=ImGui.vec2(144,30);
         listSize=ImGui.vec2(0,0);btnSmall=ImGui.vec2(30,30);btnMid=ImGui.vec2(144,30);btnWide=ImGui.vec2(144,30);zero=ImGui.vec2(0,0);
         leftFn=drawLeft;rightFn=drawRight;windowFn=drawStyledWindow;styledFn=drawThemedWindow;listFn=drawActionRows;rowsFn=drawRows;profilesFn=drawProfiles;
-        bindingFn=drawBindingCardBody;profileCardFn=drawProfileCardBody;controllerFn=drawControllerCard;
+        bindingFn=drawBindingCardBody;controllerFn=drawControllerCard;
     }
 
     // ---------------- observe: engine reads/writes, file IO ----------------
@@ -156,6 +167,7 @@ class ModEntry {
     }
     static function observe(now:Float):Void {
         banner.observe();
+        ButtonArt.observe();
         Remap.poll(now);
         if(!Remap.ready) return;
         if(!profilesInitialized){
@@ -192,12 +204,19 @@ class ModEntry {
             pendingExport=false;var json=Remap.exportProfile(selectedProfile);
             if(json!=null){ImGui.setClipboardText(json);Remap.status="Profile copied to clipboard.";}
         }
+        if(pendingCopy){
+            pendingCopy=false;var json=Remap.exportProfile(selectedProfile);
+            if(json!=null){
+                var copied=Remap.importProfile(json);
+                if(copied!=""){selectedProfile=copied;name.set(copied);nameMode="";confirmSave=false;confirmLoad=false;deleteName="";nameDirty=true;labelsDirty=true;Remap.status="Copied profile as "+copied+".";}
+            }
+        }
         if(ConflictDialog.choice>=0){pendingResolve=ConflictDialog.choice;ConflictDialog.choice=-1;}
-        if(BindingTools.openProfilesRequested){profilesOpen.set(true);ToolWindow.requestFocus(PROFILES_WINDOW);BindingTools.openProfilesRequested=false;}
+        if(BindingTools.openProfilesRequested){openProfileDialog();BindingTools.openProfilesRequested=false;}
         if(BindingTools.showLookup){lookupOpen.set(true);ToolWindow.requestFocus(LOOKUP_WINDOW);BindingTools.showLookup=false;}
         if(BindingTools.closeRequested){open.set(false);BindingTools.closeRequested=false;}
         if(BindingTools.saveRequested){
-            if(saveExists&&!confirmSave){confirmSave=true;confirmLoad=false;deleteName="";scrollToProfiles=true;profilesOpen.set(true);ToolWindow.requestFocus(PROFILES_WINDOW);}
+            if(saveExists&&!confirmSave){confirmSave=true;confirmLoad=false;deleteName="";openProfileDialog();}
             else {pendingSave=true;confirmSave=false;}
             BindingTools.saveRequested=false;
         }
@@ -273,11 +292,11 @@ class ModEntry {
         if(pendingSwap>=0){Remap.clearBindNotice();Remap.setSwap(pendingSwap==1);viewDirty=true;}
         if(pendingApply||pendingReset||pendingSave||pendingLoad||pendingRefresh||pendingClear||pendingEnable>=0||pendingSwap>=0) labelsDirty=true;
         pendingApply=false;pendingReset=false;pendingSave=false;pendingLoad=false;pendingRefresh=false;pendingClear=false;pendingEnable=-1;pendingSwap=-1;
-        if(revision!=Remap.revision){revision=Remap.revision;viewDirty=true;countLabel=Remap.overrideCount+" edited actions";if(editId!=null)editModeHint=Remap.modeHint(Remap.currentPads(editId));}
+        if(revision!=Remap.revision){revision=Remap.revision;viewDirty=true;countLabel=Remap.overrideCount+" Edited Bindings";if(editId!=null)editModeHint=Remap.modeHint(Remap.currentPads(editId));}
         if(selectedProfile!=""&&Remap.profiles.indexOf(selectedProfile)<0) selectedProfile="";
         enabledRef.set(Remap.enabled);swapRef.set(Remap.swapAB);
-        profileCaption=selectedProfile==""?"Choose profile":selectedProfile;
-        controllerHint=controller.connected?controller.device:"Keyboard / mouse";
+        profileCaption=selectedProfile==""?"Choose Profile":selectedProfile;
+        controllerHint="Detected Input: "+(controller.connected?controller.device:"Keyboard / Mouse");
         if(labelsDirty||nameDirty){
             var clean=Remap.cleanName(name.get());canSave=Profile.validName(clean);saveExists=false;
             for(p in Remap.profiles)if(p.toLowerCase()==clean.toLowerCase())saveExists=true;
@@ -293,7 +312,7 @@ class ModEntry {
         if(swapDirty){
             swapDirty=false;swapRows=[];
             for(i in 0...Remap.rows.length){var row=Remap.rows[i];if(row.id!=editId&&InputFamilies.same(editId,row.id)&&(swapQuery==""||row.id.toLowerCase().indexOf(swapQuery)>=0||row.label.toLowerCase().indexOf(swapQuery)>=0))swapRows.push(i);}
-            swapCaption=swapTarget==""?"Choose another action":ActionLabels.display(swapTarget);
+            swapCaption=swapTarget==""?"Choose Another Binding":ActionLabels.display(swapTarget);
             swapPreview=swapTarget==""?"Select an action to exchange all of its controller bindings.":Remap.text(Remap.layoutPads(editId))+"  <->  "+Remap.text(Remap.layoutPads(swapTarget));
         }
         BindingTools.selectedAction=editId==null?"":editId;
@@ -334,7 +353,7 @@ class ModEntry {
         if(!viewDirty)return;viewDirty=false;
         var q=filter.get().toLowerCase();filterActive=q!="";view=[];
         for(i in 0...Remap.rows.length){var r=Remap.rows[i];if(ActionGroups.matches(actionGroup,r.id,r.text,r.planned,q,r.label))view.push(i);}
-        viewLabel=view.length+" of "+Remap.rows.length+" actions";selectedRow=-1;
+        viewLabel=view.length+" / "+Remap.rows.length+" Bindings";selectedRow=-1;
         if(editId!=null)for(i in 0...view.length)if(Remap.rows[view[i]].id==editId)selectedRow=i;
         focusRowIndex=Std.int(Math.max(0,Math.min(focusRowIndex,view.length-1)));
         if(pendingCategoryFocus){pendingCategoryFocus=false;focusSection(view.length==0?EditorFocus.FILTERS:EditorFocus.ACTIONS);}
@@ -351,7 +370,7 @@ class ModEntry {
     }
     static function clearTransientState():Void {
         controller.cancel();pendingListen=-1;captureAction="";pendingNameMode="";nameMode="";nameSource="";
-        pendingRename="";pendingImport=false;pendingExport=false;Help.show=false;
+        pendingRename="";pendingImport=false;pendingExport=false;pendingCopy=false;Help.show=false;
         pendingSelect=-1;editId=null;editCount=0;selectedRow=-1;originalPads=[];focusRowIndex=0;pendingCategoryFocus=false;
         categoryFocusIndex=0;categoryAnchorIndex=0;
         confirmClear=false;confirmReset=false;confirmSave=false;confirmLoad=false;deleteName="";
@@ -359,7 +378,7 @@ class ModEntry {
         swapTarget="";swapQuery="";swapSearch.set("");swapDirty=true;pendingExchange="";
         editorFocus.reset();selectIntoEditor=false;scrollToController=false;ControllerView.focusFirst=false;PopupLifetime.closing=false;
         editModeHint="";editSkill=false;pendingRemoveMode=false;
-        pendingSelectId="";pendingResolve=-1;draftAlternative=-1;scrollToEditor=false;scrollToProfiles=false;
+        pendingSelectId="";pendingResolve=-1;draftAlternative=-1;scrollToEditor=false;profilePanelFocus=false;
         Remap.cancelEdit();Remap.clearBindNotice();BindingTools.clearTransient();profilesOpen.set(false);lookupOpen.set(false);ConflictDialog.reset();
     }
 
@@ -371,12 +390,14 @@ class ModEntry {
     }
     static function ghost(label:String,size:ImVec2,disabled:Bool=false):Bool {
         ImGui.beginDisabled(disabled||PopupLifetime.closing);var result=false;var failure:Dynamic=null;
-        try result=UiChrome.ghostButton(label,size)catch(e:Dynamic)failure=e;
+        try result=ButtonArt.button(label,size)catch(e:Dynamic)failure=e;
         ImGui.endDisabled();if(failure!=null)throw failure;return result;
     }
     static function combo(id:String,ref:IntRef,options:Array<String>):Void {
         var current=ref.get();if(current>=options.length){current=0;ref.set(0);}
-        if(!ImGui.beginCombo(id,current<0?"Existing combined hold":options[current]))return;
+        var expanded=ImGui.beginCombo(id,current<0?"Existing Combined Hold":options[current]);
+        if(expanded||ImGui.isItemFocused())ControllerLegend.focus(options==Remap.PADS?"@button":"@hold");
+        if(!expanded)return;
         var failure:Dynamic=null;
         try {
             if(!PopupLifetime.dismiss()){
@@ -402,8 +423,9 @@ class ModEntry {
         ImGui.endCombo();if(failure!=null)throw failure;
     }
     static function drawLeft():Void {
-        if(editorFocus.pending==EditorFocus.FILTERS||editorFocus.pending==EditorFocus.OPTIONS)ImGui.setScrollY(0);
-        UiChrome.centeredHeader("Choose an action",38);UiChrome.gap(12);
+        if(editorFocus.pending==EditorFocus.FILTERS||editorFocus.pending==EditorFocus.OPTIONS||editorFocus.pending==EditorFocus.WINDOW)ImGui.setScrollY(0);
+        var compact=leftSize.y<400;groupButton.y=compact?26:30;
+        UiChrome.centeredHeader("Choose A Binding",compact?30:38);if(!compact)UiChrome.gap(8);
         ImGui.getContentRegionAvail(cardAvail);var startX=ImGui.getCursorPosX();
         var columns=Std.int(Math.max(2,Math.min(4,Math.floor((cardAvail.x+16)/(groupButton.x+16)))));
         for(i in 0...ActionGroups.labels.length){
@@ -411,14 +433,14 @@ class ModEntry {
             var inRow=Std.int(Math.min(columns,ActionGroups.labels.length-i+column));
             var spacing=(cardAvail.x-inRow*groupButton.x)/(inRow+1);
             if(column!=0)ImGui.sameLine(0,0);
-            else if(i>0)UiChrome.gap(4);
+            else if(i>0&&!compact)UiChrome.gap(4);
             ImGui.setCursorPosX(startX+spacing+column*(groupButton.x+spacing));
             if(i==categoryAnchorIndex&&editorFocus.consume(EditorFocus.FILTERS))ImGui.setKeyboardFocusHere();
             if(UiChrome.navButton(ActionGroups.labels[i],actionGroup==i,groupButton)){
                 actionGroup=i;viewDirty=true;focusRowIndex=0;pendingCategoryFocus=controller.state.navigation&&ImGui.isItemFocused();
                 if(pendingCategoryFocus)controller.cancel();
             }
-            if(ImGui.isItemFocused()){editorFocus.mark(EditorFocus.FILTERS);categoryFocusIndex=i;}
+            if(ImGui.isItemFocused()){editorFocus.mark(EditorFocus.FILTERS);categoryFocusIndex=i;ControllerLegend.focus("@category");}
             if(controller.state.navigation&&ImGui.isItemFocused()){
                 var target=i,leave=-1,pressed=false;
                 if(ImGui.isKeyPressed(ImGuiKey.DownArrow,false)){
@@ -430,7 +452,7 @@ class ModEntry {
                     }
                 }else if(ImGui.isKeyPressed(ImGuiKey.UpArrow,false)){
                     pressed=true;var previousRow=(Std.int(i/columns)-1)*columns;
-                    if(previousRow<0)leave=EditorFocus.WINDOW;
+                    if(previousRow<0)leave=EditorFocus.PROFILES;
                     else target=previousRow+Std.int(Math.min(columns-1,Math.floor((column+0.5)*columns/inRow)));
                 }else if(ImGui.isKeyPressed(ImGuiKey.LeftArrow,false)){pressed=true;if(column>0)target=i-1;}
                 else if(ImGui.isKeyPressed(ImGuiKey.RightArrow,false)){pressed=true;if(column+1<inRow)target=i+1;}
@@ -442,27 +464,28 @@ class ModEntry {
             }
             if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip(ActionGroups.descriptions[i]);
         }
-        UiChrome.gap(8);
+        if(!compact)UiChrome.gap(4);
         ImGui.beginDisabled(Remap.pendingEdit!=null||PopupLifetime.closing);var toggleFailure:Dynamic=null;
         try drawToolbar()catch(e:Dynamic)toggleFailure=e;
         ImGui.endDisabled();if(toggleFailure!=null)throw toggleFailure;
-        UiChrome.gap(8);
+        if(!compact)UiChrome.gap(4);
         ImGui.getContentRegionAvail(cardAvail);ImGui.setNextItemWidth(Math.max(100,cardAvail.x-152));
-        if(ImGui.inputTextWithHint("##filter","Search actions or bindings",filter.bytes,filter.size))viewDirty=true;
-        if(ImGui.isItemFocused())editorFocus.mark(EditorFocus.OPTIONS);
+        if(ImGui.inputTextWithHint("##filter","Search Bindings",filter.bytes,filter.size))viewDirty=true;
+        if(ImGui.isItemFocused()){editorFocus.mark(EditorFocus.OPTIONS);ControllerLegend.focus("@search");}
         ImGui.sameLine(0,8);
         if(ghost("Clear##filter",clearSize,!filterActive&&actionGroup==0)){filter.set("");actionGroup=0;viewDirty=true;}
         if(ImGui.isItemFocused()){
             editorFocus.mark(EditorFocus.OPTIONS);
             if(controller.state.navigation&&ImGui.isKeyPressed(ImGuiKey.DownArrow,false)){focusSection(EditorFocus.ACTIONS);controller.cancel();}
         }
-        if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Clear the search and show all actions.");
+        if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Clear the search and show all bindings.");
         ImGui.textDisabled(viewLabel);ImGui.sameLine(0,12);ImGui.textDisabled(countLabel);
         ImGui.getContentRegionAvail(listSize);UiScope.child("##actionList",listSize,listFn);
         ControllerScroll.apply();
     }
     static function drawActionRows():Void {
-        if(view.length==0){note("No actions match. LB/RB changes category; X/Y changes section.");if(editorFocus.consume(EditorFocus.ACTIONS))focusSection(EditorFocus.FILTERS);return;}
+        if(!Remap.ready){note(Remap.status);return;}
+        if(view.length==0){note("No matching bindings. LB/RB changes category; X/Y changes section.");if(editorFocus.consume(EditorFocus.ACTIONS))focusSection(EditorFocus.FILTERS);return;}
         UiScope.table("##actions",2,rowsFn,ImGuiTableFlags.SizingStretchProp|ImGuiTableFlags.BordersOuter|ImGuiTableFlags.BordersInnerH|ImGuiTableFlags.RowBg|ImGuiTableFlags.NoSavedSettings,zero,0);
         ControllerScroll.apply();
     }
@@ -471,7 +494,6 @@ class ModEntry {
         editorFocus.request(section);
         if(section==EditorFocus.FILTERS)categoryAnchorIndex=actionGroup;
         if(section==EditorFocus.EDITOR)scrollToEditor=true;
-        if(section==EditorFocus.PROFILES)scrollToProfiles=true;
         if(section==EditorFocus.CONTROLLER){scrollToController=true;ControllerView.focusFirst=true;}
     }
     static function drawControllerCard():Void {
@@ -481,8 +503,8 @@ class ModEntry {
         ControllerScroll.apply();
     }
     static function drawRows():Void {
-        ImGui.tableSetupColumn("Action",ImGuiTableColumnFlags.WidthStretch,0.48);
-        ImGui.tableSetupColumn("Controller binding",ImGuiTableColumnFlags.WidthStretch,0.52);
+        ImGui.tableSetupColumn("Binding",ImGuiTableColumnFlags.WidthStretch,0.48);
+        ImGui.tableSetupColumn("Controller Binding",ImGuiTableColumnFlags.WidthStretch,0.52);
         ImGui.tableHeadersRow();
         for(i in 0...view.length){
             var row=Remap.rows[view[i]];
@@ -495,7 +517,7 @@ class ModEntry {
                 var picked=ImGui.selectable(row.label,i==selectedRow,ImGuiSelectableFlags.SpanAllColumns,actionSize);
                 var focused=ImGui.isItemFocused();
                 if(requested)ImGui.setScrollHereY();
-                if(focused){editorFocus.mark(EditorFocus.ACTIONS);focusRowIndex=i;}
+                if(focused){editorFocus.mark(EditorFocus.ACTIONS);focusRowIndex=i;ControllerLegend.focus("@binding");}
                 if(focused&&controller.state.navigation&&(ImGui.isKeyPressed(ImGuiKey.LeftArrow,false)||i==0&&ImGui.isKeyPressed(ImGuiKey.UpArrow,false)||i==view.length-1&&ImGui.isKeyPressed(ImGuiKey.DownArrow,false))){focusSection(EditorFocus.FILTERS);controller.cancel();}
                 var enterEditor=focused&&controller.state.navigation&&(controller.down[0]||ImGui.isKeyPressed(ImGuiKey.RightArrow,false));
                 if((picked||enterEditor)&&Remap.pendingEdit==null){pendingSelect=i;selectIntoEditor=enterEditor;}
@@ -514,44 +536,33 @@ class ModEntry {
     }
     static function drawRight():Void {
         if(scrollToEditor){ImGui.setScrollY(0);scrollToEditor=false;}
-        if(scrollToProfiles){ImGui.setScrollY(bindingHeight+12);scrollToProfiles=false;}
-        if(scrollToController){ImGui.setScrollY(bindingHeight+profileHeight+24);scrollToController=false;}
+        if(scrollToController){ImGui.setScrollY(bindingHeight+12);scrollToController=false;}
         var cardFlags=ImGuiWindowFlags.NoScrollbar|ImGuiWindowFlags.NoScrollWithMouse;
         var autoHeight=imgui.Enums.ImGuiChildFlags.AutoResizeY|imgui.Enums.ImGuiChildFlags.AlwaysAutoResize;
         bindingSize.x=0;bindingSize.y=0;
         UiChrome.celChild("##bindingCard",bindingSize,bindingFn,cardFlags,autoHeight);
         ImGui.getItemRectSize(bindingSize);bindingHeight=bindingSize.y;UiChrome.gap(8);
-        profileSize.x=0;profileSize.y=0;
-        UiChrome.celChild("##profileCard",profileSize,profileCardFn,cardFlags,autoHeight);
-        ImGui.getItemRectSize(profileSize);profileHeight=profileSize.y;UiChrome.gap(8);
         controllerSize.x=0;controllerSize.y=0;
         UiChrome.celChild("##controllerCard",controllerSize,controllerFn,cardFlags,autoHeight);
         ControllerScroll.apply();
     }
     static function drawBindingCardBody():Void {
         ImGui.setScrollY(0);
-        if(ImGui.isWindowFocused())editorFocus.mark(EditorFocus.EDITOR);
+        if(editId!=null&&ImGui.isWindowFocused())editorFocus.mark(EditorFocus.EDITOR);
         drawBinding();
         ControllerScroll.apply();
     }
-    static function drawProfileCardBody():Void {
-        ImGui.setScrollY(0);
-        if(ImGui.isWindowFocused())editorFocus.mark(EditorFocus.PROFILES);
-        UiChrome.centeredHeader("Profiles",38);UiChrome.gap(8);
-        drawProfileControls();
-        ControllerScroll.apply();
-    }
     static function drawBinding():Void {
-        UiChrome.centeredHeader("Edit bindings",38);UiChrome.gap(12);
-        if(editId==null){note("Select an action.");return;}
+        UiChrome.centeredHeader("Edit Bindings",38);UiChrome.gap(12);
+        if(editId==null){drawBindingPlaceholder();return;}
         UiChrome.subHeader(editCaption);if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip(editId);
         note(editFamily);
         drawBindingFields();
         if(Remap.pendingEdit!=null){coloredNote("Resolve the binding conflict in the warning dialog.",ThemePalette.STATUS_DANGER);return;}
-        UiChrome.gap(8);UiChrome.subHeader("Swap with another action");
+        UiChrome.gap(8);UiChrome.subHeader("Swap With Another Binding");
         ImGui.getContentRegionAvail(cardAvail);ImGui.setNextItemWidth(Math.max(100,cardAvail.x-152));
         drawSwapTarget();ImGui.sameLine(0,8);
-        if(ghost("Swap bindings##exchange",btnWide,swapTarget==""))pendingExchange=swapTarget;
+        if(ghost("Swap Bindings##exchange",btnWide,swapTarget==""))pendingExchange=swapTarget;
         if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Exchange all button alternatives and hold combinations between these actions. Swap again to reverse it.");
         if(Help.tooltips)note(swapPreview);
     }
@@ -559,6 +570,22 @@ class ModEntry {
         ImGui.pushTextWrapPos(0);var failure:Dynamic=null;
         try ImGui.textColored(ThemePalette.status(status),text)catch(e:Dynamic)failure=e;
         ImGui.popTextWrapPos();if(failure!=null)throw failure;
+    }
+    static function drawBindingPlaceholder():Void {
+        ImGui.beginDisabled(true);var failure:Dynamic=null;
+        try {
+            UiChrome.subHeader("Binding Preview");note("Choose A Binding To Edit");
+            ImGui.setNextItemWidth(112);if(ImGui.beginCombo("##placeholderPad","Button"))ImGui.endCombo();
+            ImGui.sameLine(0,6);ImGui.setNextItemWidth(156);if(ImGui.beginCombo("##placeholderHold","Direct / No Hold"))ImGui.endCombo();
+            ImGui.sameLine(0,6);UiChrome.ghostButton("x##placeholderRemove",btnSmall);
+            UiChrome.ghostButton("Listen##placeholderListen",listenSize);
+            UiChrome.ghostButton("+ Add Button##placeholderAdd",btnMid);ImGui.sameLine(0,6);UiChrome.ghostButton("Reset Binding##placeholderReset",btnWide);
+            UiChrome.gap(8);UiChrome.subHeader("Swap With Another Binding");
+            ImGui.getContentRegionAvail(cardAvail);ImGui.setNextItemWidth(Math.max(100,cardAvail.x-152));
+            if(ImGui.beginCombo("##placeholderSwap","Choose Another Binding"))ImGui.endCombo();
+            ImGui.sameLine(0,8);UiChrome.ghostButton("Swap Bindings##placeholderExchange",btnWide);
+        }catch(e:Dynamic)failure=e;
+        ImGui.endDisabled();if(failure!=null)throw failure;
     }
     static function drawBindingFields():Void {
         var removeAt=-1;
@@ -585,7 +612,7 @@ class ModEntry {
         }
         if(controller.state.listening){
             note(controller.state.message);
-            if(ghost("Cancel listening##cancelCapture",btnMid))controller.cancel();
+            if(ghost("Cancel Listening##cancelCapture",btnMid))controller.cancel();
         }else if(controller.state.message!="")note(controller.state.message);
         if(Remap.bindAction==editId&&Remap.bindMessage!=""){
             coloredNote(Remap.bindMessage,Remap.bindState==1?ThemePalette.STATUS_SUCCESS:(Remap.bindState<0||Remap.bindState==3?ThemePalette.STATUS_DANGER:ThemePalette.STATUS_INFO));
@@ -597,23 +624,25 @@ class ModEntry {
     static function drawBindingActions():Void {
         if(editCount==0)note("This action has no controller binding.");
         if(editCount==0&&editorFocus.consume(EditorFocus.EDITOR))ImGui.setKeyboardFocusHere();
-        if(ghost("+ Add button",btnMid,editCount>=MAX_EDIT||draftAlternative>=0)){padRef[editCount].set(0);holdRef[editCount].set(0);draftAlternative=editCount;editCount++;confirmSave=false;Remap.clearBindNotice();focusSection(EditorFocus.EDITOR);controller.cancel();}
+        if(ghost("+ Add Button",btnMid,editCount>=MAX_EDIT||draftAlternative>=0)){padRef[editCount].set(0);holdRef[editCount].set(0);draftAlternative=editCount;editCount++;confirmSave=false;Remap.clearBindNotice();focusSection(EditorFocus.EDITOR);controller.cancel();}
         ImGui.sameLine(0,6);
-        if(ghost(confirmReset?"Confirm reset?###reset":"Reset action###reset",btnWide)){
+        if(ghost(confirmReset?"Confirm Reset?###reset":"Reset Binding###reset",btnWide)){
             if(confirmReset){pendingReset=true;confirmReset=false;}else confirmReset=true;
         }
-        if(Remap.applyFailed){UiChrome.gap(8);if(ghost("Retry apply",btnMid))pendingApply=true;}
+        if(Remap.applyFailed){UiChrome.gap(8);if(ghost("Retry Apply",btnMid))pendingApply=true;}
         if(confirmReset)note("Click again to restore this action's original controller binding.");
         if(draftAlternative>=0)note("Choose a button or Listen.");
         if(editModeHint!=""){
             note(editModeHint);
-            if(ghost("Remove mode hold##direct",btnWide))pendingRemoveMode=true;
+            if(ghost("Remove Mode Hold##direct",btnWide))pendingRemoveMode=true;
             if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Remove weapon/class mode requirements from this action's button alternatives. Explicit LB/RB/LT/RT holds are kept. Save the profile afterwards.");
         }
         if(Help.show&&editSkill)note("Direct skills need distinct buttons or chords.");
     }
     static function drawSwapTarget():Void {
-        if(!ImGui.beginCombo("##swapTarget",swapCaption))return;
+        var expanded=ImGui.beginCombo("##swapTarget",swapCaption);
+        if(ImGui.isItemFocused())ControllerLegend.focus("@swapTarget");
+        if(!expanded)return;
         var failure:Dynamic=null;
         try {
             if(!PopupLifetime.dismiss()){
@@ -627,15 +656,23 @@ class ModEntry {
         ImGui.endCombo();if(failure!=null)throw failure;
     }
     static function drawProfileTools():Void {
-        UiChrome.centeredHeader("Profiles",38);UiChrome.gap(8);drawProfileControls();
+        UiChrome.centeredHeader("Profiles",38);UiChrome.gap(8);
+        note("LB + RB + A: Open Profiles");UiChrome.gap(8);drawProfileControls();
     }
-    static function drawProfileControls():Void {
-        note(profileSummary);
+    static function drawProfileControls(header:Bool=false,headerWidth:Float=0):Void {
+        if(!header)note(profileSummary);
         ImGui.beginDisabled(Remap.pendingEdit!=null||controller.state.listening);var failure:Dynamic=null;
         try {
-            ImGui.setNextItemWidth(300);
-            if(editorFocus.consume(EditorFocus.PROFILES))ImGui.setKeyboardFocusHere();
-            if(ImGui.beginCombo("##profileSelect",profileCaption)){
+            var toolbarX=ImGui.getCursorPosX();
+            ImGui.getContentRegionAvail(cardAvail);
+            var width=header?headerWidth:cardAvail.x;
+            profileSplitShare=width>=(header?304:558);
+            ImGui.setNextItemWidth(header?width:Math.max(150,width-(profileSplitShare?398:244)));
+            if(header?editorFocus.consume(EditorFocus.PROFILES):profilePanelFocus){ImGui.setKeyboardFocusHere();profilePanelFocus=false;}
+            var expanded=ImGui.beginCombo("##profileSelect",profileCaption);
+            if(expanded||ImGui.isItemFocused())ControllerLegend.focus("@profile");
+            if(header&&ImGui.isItemFocused())editorFocus.mark(EditorFocus.PROFILES);
+            if(expanded){
                 var error:Dynamic=null;
                 try {
                     if(!PopupLifetime.dismiss())for(profile in Remap.profiles){
@@ -648,38 +685,80 @@ class ModEntry {
                 }catch(e:Dynamic)error=e;
                 ImGui.endCombo();if(error!=null)throw error;
             }
-            if(ghost(confirmLoad?"Confirm load###quickLoad":"Load###quickLoad",profileButton,selectedProfile=="")){
+            if(!header)ImGui.sameLine(0,6);else ImGui.setCursorPosX(toolbarX);
+            profileLoadSize.x=header?72:120;
+            if(ghost(!header&&confirmLoad?"Confirm Load###quickLoad":"Load###quickLoad",profileLoadSize,selectedProfile=="")){
                 if(Remap.dirty&&!confirmLoad){confirmLoad=true;confirmSave=false;deleteName="";}else{pendingLoad=true;confirmLoad=false;}
             }
-            ImGui.sameLine(0,6);
-            if(ghost(confirmSave?"Confirm save###quickSave":"Save###quickSave",profileButton,!canSave||draftAlternative>=0||nameMode!="")){
-                if(saveExists&&!confirmSave){confirmSave=true;confirmLoad=false;deleteName="";}else{pendingSave=true;confirmSave=false;}
-            }
-            UiChrome.gap(4);
-            if(ghost("New##quickNew",profileButton))pendingNameMode="new";
-            ImGui.sameLine(0,6);if(ghost("Rename##quickRename",profileButton,selectedProfile==""))pendingNameMode="rename";
-            ImGui.sameLine(0,6);
-            if(ghost(deleteName==selectedProfile&&deleteName!=""?"Confirm erase###quickErase":"Erase###quickErase",profileButton,selectedProfile=="")){
-                if(deleteName==selectedProfile&&deleteName!=""){pendingDelete=deleteName;deleteName="";}else{deleteName=selectedProfile;confirmLoad=false;confirmSave=false;}
-            }
-            UiChrome.gap(4);
-            if(ghost("Import##quickImport",profileButton))pendingImport=true;
-            ImGui.sameLine(0,6);if(ghost("Export##quickExport",profileButton,selectedProfile==""))pendingExport=true;
-            if(nameMode!=""){
+            if(header)profileToolbarDirections();
+            ImGui.sameLine(0,header?4:6);
+            profileManageSize.x=header?88:112;profileShareSize.x=header?136:148;
+            drawProfileManagement(header);
+            if(profileSplitShare){ImGui.sameLine(0,header?4:6);drawProfileSharing(header);}
+            if(header&&!profilesOpen.get()&&(pendingNameMode!=""||confirmSave||confirmLoad||deleteName!=""||pendingImport||pendingExport))openProfileDialog();
+            if(!header)UiChrome.gap(8);
+            if(!header&&nameMode!=""){
                 ImGui.setNextItemWidth(300);
-                if(ImGui.inputTextWithHint("##quickName","Profile name",name.bytes,name.size)){nameDirty=true;confirmSave=false;}
+                if(ImGui.inputTextWithHint("##quickName","Profile Name",name.bytes,name.size)){nameDirty=true;confirmSave=false;}
                 if(nameMode=="new"&&saveExists)note("Name already exists.");
-                if(ghost(nameMode=="rename"?"Apply name##nameApply":"Create##nameApply",profileButton,!canSave||(nameMode=="new"&&saveExists))){
+                if(ghost(nameMode=="rename"?"Apply Name##nameApply":"Create##nameApply",profileButton,!canSave||(nameMode=="new"&&saveExists))){
                     if(nameMode=="rename")pendingRename=name.get();else pendingSave=true;
                 }
                 ImGui.sameLine(0,6);if(ghost("Cancel##nameCancel",profileButton)){nameMode="";name.set(selectedProfile);nameDirty=true;}
             }
-            if(confirmSave||confirmLoad||deleteName!=""){
+            if(!header&&(confirmSave||confirmLoad||deleteName!="")){
+                if(confirmSave){
+                    if(ghost("Confirm Save###quickSave",profileButton,!canSave)){pendingSave=true;confirmSave=false;}
+                    ImGui.sameLine(0,6);
+                }
+                if(deleteName!=""){
+                    note("Delete the selected saved profile?");
+                    if(ghost("Delete##confirmDelete",profileButton)){pendingDelete=deleteName;deleteName="";}
+                    ImGui.sameLine(0,6);
+                }
                 if(ghost("Cancel##profileConfirm",profileButton)){confirmSave=false;confirmLoad=false;deleteName="";}
             }
         }catch(e:Dynamic)failure=e;
         ImGui.endDisabled();if(failure!=null)throw failure;
-        if(Remap.status!="Starting...")note(Remap.status);
+        if(!header&&Remap.status!="Starting...")note(Remap.status);
+    }
+    static function profileMenuItem(label:String,hint:String,enabled:Bool=true):Bool {
+        var chosen=UiMenus.item(label,enabled);
+        if(ImGui.isItemFocused())ControllerLegend.focus(hint);
+        return chosen;
+    }
+    static function drawProfileManagement(header:Bool=false):Void {
+        if(ghost("More##profileMenu",profileManageSize))ImGui.openPopup("##profileManage");
+        if(header)profileToolbarDirections();
+        UiMenus.popup("##profileManage",profileMenuFn);
+    }
+    static function drawProfileManagementItems():Void {
+            var saveEnabled=canSave&&draftAlternative<0&&nameMode=="";
+            if(profileMenuItem("Save Profile","Save###quickSave",saveEnabled)){
+                if(saveExists){confirmSave=true;confirmLoad=false;deleteName="";}else pendingSave=true;
+            }
+            if(saveEnabled)ImGui.setItemDefaultFocus();
+            if(profileMenuItem("New Profile...","New##quickNew"))pendingNameMode="new";
+            if(!saveEnabled)ImGui.setItemDefaultFocus();
+            if(profileMenuItem("Copy This Profile","@copy",selectedProfile!=""))pendingCopy=true;
+            if(profileMenuItem("Rename Profile...","Rename##quickRename",selectedProfile!=""))pendingNameMode="rename";
+            ImGui.separator();
+            if(profileMenuItem("Delete This Profile...","@delete",selectedProfile!="")){deleteName=selectedProfile;confirmSave=false;confirmLoad=false;}
+            if(!profileSplitShare){ImGui.separator();drawProfileShareItems();}
+    }
+    static function drawProfileSharing(header:Bool=false):Void {
+        if(ghost("Import / Export##profileShare",profileShareSize))ImGui.openPopup("##profileShareMenu");
+        if(header)profileToolbarDirections();
+        UiMenus.popup("##profileShareMenu",profileShareFn);
+    }
+    static function drawProfileShareItems():Void {
+        if(profileMenuItem("Import","Import##quickImport"))pendingImport=true;
+        if(profileMenuItem("Export","Export##quickExport",selectedProfile!=""))pendingExport=true;
+    }
+    static function profileToolbarDirections():Void {
+        if(controller.state.navigation&&ImGui.isItemFocused()&&ImGui.isKeyPressed(ImGuiKey.DownArrow,false)){
+            focusSection(EditorFocus.FILTERS);categoryAnchorIndex=categoryFocusIndex;controller.cancel();
+        }
     }
     static var profilesFn:Void->Void=null;
     static function drawProfiles():Void {
@@ -704,14 +783,15 @@ class ModEntry {
         ImGui.popID();if(failure!=null)throw failure;
     }
     static function drawProfilesWindow():Void {
-        if(ImGui.beginMenuBar()){if(UiMenus.item("Close panel"))profilesOpen.set(false);ImGui.endMenuBar();}
+        if(ImGui.isWindowFocused())editorFocus.mark(EditorFocus.PROFILES);
+        if(ImGui.beginMenuBar()){if(UiMenus.item("Close Panel"))profilesOpen.set(false);ImGui.endMenuBar();}
         ImGui.beginDisabled(Remap.pendingEdit!=null);var failure:Dynamic=null;
         try drawProfileTools()catch(e:Dynamic)failure=e;
         ImGui.endDisabled();if(failure!=null)throw failure;
         ControllerScroll.apply();
     }
     static function drawLookupWindow():Void {
-        if(ImGui.beginMenuBar()){if(UiMenus.item("Close panel"))lookupOpen.set(false);ImGui.endMenuBar();}
+        if(ImGui.beginMenuBar()){if(UiMenus.item("Close Panel"))lookupOpen.set(false);ImGui.endMenuBar();}
         BindingTools.drawFloatingLookup();
         ControllerScroll.apply();
     }
@@ -721,30 +801,20 @@ class ModEntry {
         BindingTools.menuBar();
         var headerY=ImGui.getCursorPosY();var headerX=ImGui.getCursorPosX();
         ImGui.getContentRegionAvail(avail);var headerWidth=avail.x;
-        var bannerWidth=Math.max(1,Math.min(300,headerWidth-btnWide.x-24));
+        var bannerWidth=Math.max(1,Math.min(BannerArt.DISPLAY_WIDTH,headerWidth-btnWide.x-24));
         ImGui.setCursorPosX(headerX+(headerWidth-bannerWidth)*0.5);banner.draw(bannerWidth);
+        if(controllerHint!=""&&ImGui.isItemHovered())ImGui.setTooltip(controllerHint);
         var headerHeight=banner.size.y;
-        ImGui.setCursorPosY(headerY+(headerHeight-30)*0.5);
-        ImGui.setCursorPosX(headerX+headerWidth-btnWide.x);
-        ImGui.beginDisabled(Remap.pendingEdit!=null);var restoreFailure:Dynamic=null;
+        var profileX=headerX+12;
+        ImGui.setCursorPosY(headerY);ImGui.setCursorPosX(profileX);
+        ImGui.beginDisabled(Remap.pendingEdit!=null);var profileFailure:Dynamic=null;
         try {
-            if(editorFocus.consume(EditorFocus.WINDOW))ImGui.setKeyboardFocusHere();
-            if(ghost(confirmClear?"Confirm restore?###restore":"Restore all###restore",btnWide)){
-                if(confirmClear){pendingClear=true;confirmClear=false;}else confirmClear=true;
-            }
-            if(ImGui.isItemFocused()){
-                editorFocus.mark(EditorFocus.WINDOW);
-                if(controller.state.navigation&&ImGui.isKeyPressed(ImGuiKey.DownArrow,false)){focusSection(EditorFocus.FILTERS);controller.cancel();}
-            }
-            if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Restore all controller bindings. Saved profile files are kept.");
-            if(confirmClear){
-                ImGui.setCursorPosY(headerY+(headerHeight-30)*0.5);ImGui.setCursorPosX(headerX+headerWidth-btnWide.x-btnMid.x-8);
-                if(ghost("Cancel##restore",btnMid))confirmClear=false;
-            }
-        }catch(e:Dynamic)restoreFailure=e;
-        ImGui.endDisabled();if(restoreFailure!=null)throw restoreFailure;
+            var profileWidth=Math.max(200,(headerWidth-bannerWidth)*0.5-24);
+            ProfileHeader.draw(profileWidth);ImGui.setCursorPosX(profileX);
+            drawProfileControls(true,profileWidth);
+        }catch(e:Dynamic)profileFailure=e;
+        ImGui.endDisabled();if(profileFailure!=null)throw profileFailure;
         ImGui.setCursorPosX(headerX);ImGui.setCursorPosY(headerY+headerHeight+6);
-        note(controllerHint);
         if(controller.supportIssue!="")note(controller.supportIssue);
         if(Help.show){
             note("D-pad / left stick: move. Right stick: scroll. A: select. B: back. LB / RB: category. X / Y: section.");
@@ -756,7 +826,7 @@ class ModEntry {
         if(Remap.applyFailed)coloredNote(Remap.status,ThemePalette.STATUS_DANGER);
         ImGui.getContentRegionAvail(avail);
         var leftW=Math.floor(avail.x*0.56);
-        leftSize.x=leftW;leftSize.y=Math.max(80,avail.y-74);rightSize.x=avail.x-leftW-8;rightSize.y=leftSize.y;
+        leftSize.x=leftW;leftSize.y=Math.max(80,avail.y-legendSize.y-12);rightSize.x=avail.x-leftW-8;rightSize.y=leftSize.y;
         UiChrome.celChild("##left",leftSize,leftFn);ImGui.sameLine(0,8);UiScope.child("##right",rightSize,rightFn);
         UiChrome.gap(6);UiScope.child("##controllerLegend",legendSize,legendFn,0,ImGuiWindowFlags.NoScrollbar|ImGuiWindowFlags.NoNav);
         ControllerScroll.apply();
@@ -766,8 +836,7 @@ class ModEntry {
     }
     static function drawLegend():Void {
         var popup=ImGui.isPopupOpen("",imgui.Enums.ImGuiPopupFlags.AnyPopupId|imgui.Enums.ImGuiPopupFlags.AnyPopupLevel);
-        note(ControllerLegend.text(editorFocus.current,controller.state.listening,Remap.pendingEdit!=null||ConflictDialog.active(),popup));
-        note(ControllerLegend.footer(controller.state.listening,popup));
+        ControllerPrompts.drawLegend(ControllerLegend.text(editorFocus.current,controller.state.listening,Remap.pendingEdit!=null||ConflictDialog.active(),popup),ControllerLegend.footer(controller.state.listening,popup,editorFocus.current));
     }
     static function recoverControllerFocus():Void {
         if(PopupLifetime.closing||ToolWindow.otherFocused(MAIN))return;
@@ -785,47 +854,87 @@ class ModEntry {
     static function drawToolbar():Void {
         var startX=ImGui.getCursorPosX();ImGui.getContentRegionAvail(cardAvail);var width=cardAvail.x;
         if(editorFocus.consume(EditorFocus.OPTIONS))ImGui.setKeyboardFocusHere();
-        if(ImGui.checkbox("Override native bindings##on",enabledRef))pendingEnable=enabledRef.get()?1:0;
+        var top=ImGui.getCursorPosY();
+        if(ImGui.checkbox("Swap A / B##swap",swapRef))pendingSwap=swapRef.get()?1:0;
         if(ImGui.isItemFocused()){
             editorFocus.mark(EditorFocus.OPTIONS);
+            ControllerLegend.focus("@toggleSwap");
             if(controller.state.navigation&&ImGui.isKeyPressed(ImGuiKey.UpArrow,false)){focusSection(EditorFocus.FILTERS);controller.cancel();}
         }
-        if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip(Remap.status);
-        ImGui.sameLine(0,16);ImGui.setCursorPosX(startX+width-ImGui.calcTextSize("Swap menu A / B").x-42);
-        if(ImGui.checkbox("Swap menu A / B##swap",swapRef))pendingSwap=swapRef.get()?1:0;
-        if(ImGui.isItemFocused())editorFocus.mark(EditorFocus.OPTIONS);
         if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Swap Confirm and Cancel in menus and aim confirmation only.");
+        ImGui.sameLine(0,0);ImGui.setCursorPosX(startX+width-btnWide.x);
+        if(editorFocus.consume(EditorFocus.WINDOW))ImGui.setKeyboardFocusHere();
+        if(ghost(confirmClear?"Confirm Reset?###restore":"Reset All###restore",btnWide)){
+            if(confirmClear){pendingClear=true;confirmClear=false;}else confirmClear=true;
+        }
+        if(ImGui.isItemFocused()){
+            editorFocus.mark(EditorFocus.WINDOW);
+            if(controller.state.navigation&&ImGui.isKeyPressed(ImGuiKey.DownArrow,false)){focusSection(EditorFocus.FILTERS);controller.cancel();}
+        }
+        if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip("Reset all controller bindings. Saved profile files are kept.");
+        ImGui.setCursorPosX(startX);ImGui.setCursorPosY(top+34);
+        if(ImGui.checkbox("Override Native Bindings##on",enabledRef))pendingEnable=enabledRef.get()?1:0;
+        if(ImGui.isItemFocused()){editorFocus.mark(EditorFocus.OPTIONS);ControllerLegend.focus("@toggleNative");}
+        if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip(Remap.status);
+        if(confirmClear){
+            ImGui.sameLine(0,0);ImGui.setCursorPosX(startX+width-btnWide.x);
+            if(ghost("Cancel##restore",btnWide))confirmClear=false;
+        }
+    }
+    static function showProfiles():Void {
+        if(profilesOpen.get()){profilePanelFocus=true;ToolWindow.requestFocus(PROFILES_WINDOW);return;}
+        profilePanelFocus=false;focusSection(EditorFocus.PROFILES);ToolWindow.requestFocus(MAIN);
+    }
+    static function openProfileDialog():Void {
+        profilesOpen.set(true);profilePanelFocus=true;ToolWindow.requestFocus(PROFILES_WINDOW);
+        controller.cancel();
+    }
+    static function closeProfileDialog():Void {
+        profilesOpen.set(false);profilePanelFocus=false;confirmSave=false;confirmLoad=false;deleteName="";nameMode="";pendingNameMode="";
+        if(!pendingSave&&pendingRename=="")name.set(selectedProfile);
+        nameDirty=true;ToolWindow.requestFocus(MAIN);focusSection(EditorFocus.PROFILES);
     }
     static function drawStyledWindow():Void ReleaseChrome.styled(styledFn);
     static function drawThemedWindow():Void {
+        ButtonArt.beginFrame();
+        ControllerLegend.beginFrame(editorFocus.current,profilesOpen.get());
+        ButtonArt.controllerMode=pointer.hidden&&controller.connected&&controller.focused;
         if(pointer.hidden&&controller.connected&&controller.focused)ImGui.setNavCursorVisible(true);
         var flags=cursorLocked==false&&!pointer.hidden?0:ImGuiWindowFlags.NoMouseInputs;
         ToolWindow.drawMenuWindow(MAIN,open,mainBodyFn,flags);
         if(!open.get()){profilesOpen.set(false);lookupOpen.set(false);return;}
+        var hadProfiles=profilesOpen.get();
         ToolWindow.drawMenuWindow(PROFILES_WINDOW,profilesOpen,profilesWindowFn,flags);
+        if(hadProfiles&&!profilesOpen.get())closeProfileDialog();
         ToolWindow.drawMenuWindow(LOOKUP_WINDOW,lookupOpen,lookupWindowFn,flags);
     }
     static function observeNavigation():Void {
         if(!open.get()||Remap.pendingEdit!=null||ConflictDialog.active()||ImGui.isPopupOpen("",imgui.Enums.ImGuiPopupFlags.AnyPopupId|imgui.Enums.ImGuiPopupFlags.AnyPopupLevel))return;
         if(controller.state.regionDirection!=0){
+            if(profilesOpen.get())closeProfileDialog();
             editorFocus.move(controller.state.regionDirection,editId!=null,view.length>0);focusSection(editorFocus.current);controller.cancel();
         }else if(controller.state.paneDirection!=0){
+            if(profilesOpen.get())closeProfileDialog();
             if(editorFocus.current==EditorFocus.ACTIONS||editorFocus.current==EditorFocus.FILTERS)changeCategory(controller.state.paneDirection);
             else {editorFocus.move(controller.state.paneDirection,editId!=null,view.length>0);focusSection(editorFocus.current);}
             controller.cancel();
         }else if(controller.state.back){
+            if(profilesOpen.get()){
+                closeProfileDialog();controller.cancel();return;
+            }
             var current=editorFocus.current;
             focusSection(current==EditorFocus.ACTIONS||current==EditorFocus.OPTIONS||current==EditorFocus.WINDOW?EditorFocus.FILTERS:(current==EditorFocus.FILTERS&&view.length==0?EditorFocus.WINDOW:EditorFocus.ACTIONS));
             controller.cancel();
         }
     }
     static function observeWindowCommand(wasOpen:Bool,now:Float):Void {
-        open.set(windowInput.update(wasOpen,cursorLocked,gameHotkey||ImGui.isKeyPressed(ImGuiKey.F10,false)||controller.state.toggle,now));
+        open.set(windowInput.update(wasOpen,cursorLocked,gameHotkey||ImGui.isKeyPressed(ImGuiKey.F10,false)||controller.state.toggle||(controller.state.profiles&&!wasOpen),now));
         if(!wasOpen&&open.get()){ToolWindow.requestFocus(MAIN);editorFocus.request(EditorFocus.ACTIONS);}
         var mouseUsed=ImGui.isKeyPressed(ImGuiKey.LeftAlt,false)||ImGui.isKeyPressed(ImGuiKey.RightAlt,false)||ImGui.isMouseClicked(0)||ImGui.isMouseClicked(1)||ImGui.isMouseClicked(2);
         var wasHidden=pointer.hidden;
-        pointer.update(open.get(),controller.connected,controller.focused,!wasOpen&&open.get(),controller.state.used,mouseUsed);
+        pointer.update(open.get(),controller.connected,controller.focused,!wasOpen&&open.get(),controller.state.used||controller.state.profiles,mouseUsed);
         if(wasOpen&&open.get()&&!wasHidden&&pointer.hidden){ToolWindow.requestFocus(MAIN);focusSection(editorFocus.current);controller.cancel();}
+        if(open.get()&&controller.state.profiles){showProfiles();controller.cancel();}
     }
     static function drawUiFrame(wasOpen:Bool):Void {
         // Keep the old controls alive for one final frame to close their native popups.

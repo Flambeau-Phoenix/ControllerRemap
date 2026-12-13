@@ -41,6 +41,7 @@ class ControllerView {
             try {
                 if(i==0&&focusFirst){ImGui.setKeyboardFocusHere();focusFirst=false;}
                 if(UiChrome.navButton(labels[i],i==selected||highlighted[i],size))clicked=i;
+                if(ImGui.isItemFocused())ControllerLegend.focus("@inspect");
                 if(Help.tooltips&&ImGui.isItemHovered())ImGui.setTooltip(tooltips[i]);
                 DragDropHelper.buttonSource(i,Remap.PADS[i]);
             }catch(e:Dynamic)failure=e;

@@ -125,13 +125,13 @@ class ConflictDialog {
             ImGui.setWindowFocus();ImGui.setKeyboardFocusHere();focusRecovered=true;
         }
         ImGui.getCursorScreenPos(buttonOrigin);
-        if(UiChrome.ghostButton("Cancel##conflict",button))finish(0);
+        if(ButtonArt.button("Cancel##conflict",button))finish(0);
         ImGui.setItemDefaultFocus();ImGui.sameLine(0,16);
         ImGui.beginDisabled(edit.plan.swap==null);var failure:Dynamic=null;
-        try {if(UiChrome.ghostButton("Swap##conflict",button))finish(2);}catch(e:Dynamic)failure=e;
+        try {if(ButtonArt.button("Swap##conflict",button))finish(2);}catch(e:Dynamic)failure=e;
         ImGui.endDisabled();if(failure!=null)throw failure;
-        ImGui.sameLine(0,16);if(UiChrome.dangerButton("Confirm move##conflict",button))finish(1);
-        UiChrome.gap(6);note(footerLegend);ControllerScroll.apply();
+        ImGui.sameLine(0,16);if(ButtonArt.button("Confirm Move##conflict",button,true))finish(1);
+        UiChrome.gap(6);ControllerPrompts.draw(footerLegend);ControllerScroll.apply();
     }
     static function finish(result:Int):Void {choice=result;ImGui.closeCurrentPopup();visible=false;}
     static function drawTable():Void {UiScope.table("##changes",3,rowsFn,ImGuiTableFlags.SizingStretchProp|ImGuiTableFlags.BordersOuter|ImGuiTableFlags.BordersInnerH|ImGuiTableFlags.RowBg,zero,0);ControllerScroll.apply(true);}

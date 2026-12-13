@@ -6,6 +6,7 @@ class ControllerState {
     public var slot(default,null)=-1;
     public var message(default,null)="";
     public var toggle(default,null)=false;
+    public var profiles(default,null)=false;
     public var navigation(default,null)=false;
     public var paneDirection(default,null)=0;
     public var regionDirection(default,null)=0;
@@ -30,7 +31,7 @@ class ControllerState {
     /** Returns one captured button index. A/B and Start/Back remain assignable. */
     public function update(down:Array<Bool>,connected:Bool,focused:Bool,editing:Bool,now:Float):Int {
         var elapsed=Math.max(0,Math.min(0.05,now-lastSample));lastSample=now;
-        toggle=false;navigation=false;paneDirection=0;regionDirection=0;back=false;used=false;scrollY=0;
+        toggle=false;profiles=false;navigation=false;paneDirection=0;regionDirection=0;back=false;used=false;scrollY=0;
         var available=connected&&focused;
         var any=false;for(b in down)any=any||b;
         var chord=available&&down[8]&&down[9];
@@ -38,6 +39,9 @@ class ControllerState {
         // Never interpret a held reconnect/focus-return chord as an opening command.
         if(available&&eligibleBefore&&!listening&&((chord&&!previousChord)||(shortcutHeld&&down[0]&&!previous[0]))){
             toggle=true;neutral=false; // Consume the entire opening/closing press until release.
+        }
+        if(available&&eligibleBefore&&!listening&&!toggle&&!shortcutHeld&&down[4]&&down[5]&&down[0]&&!previous[0]){
+            profiles=true;neutral=false; // Profiles chord cannot replay A into the dropdown.
         }
         previousChord=chord;eligibleBefore=available;
         if(!available||!editing){

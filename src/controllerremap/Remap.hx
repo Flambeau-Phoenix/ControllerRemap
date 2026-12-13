@@ -12,14 +12,14 @@ typedef PendingEdit = {plan:BindingPlan,revision:Int,lines:Array<String>,swapTex
  * All filesystem access and engine reads run in observe; the UI consumes cached rows.
  */
 class Remap {
-    public static inline var VERSION="1.2.3";
+    public static inline var VERSION="1.4.0";
     public static inline var DIR="hlx/mods/controllerremap";
     public static inline var PROFILES=DIR+"/profiles";
     public static var PADS:Array<String>=["A","B","X","Y","LB","RB","LT","RT","Back","Start","AnalogClick","RanalogClick",
         "DpadUp","DpadDown","DpadLeft","DpadRight","AnalogUp","AnalogDown","AnalogLeft","AnalogRight",
         "RanalogUp","RanalogDown","RanalogLeft","RanalogRight"];
     /** Hold choices: label, modifier id, mode id. Modifier ids: 3=LT 4=LB 5=RT 6=RB. Mode 0=weapon (RT held), 1=class (LT held). */
-    public static var HOLD_LABELS:Array<String>=["Direct / no hold","Hold LB","Hold RB","Hold LT","Hold RT","Weapon mode hold","Class mode hold"];
+    public static var HOLD_LABELS:Array<String>=["Direct / No Hold","Hold LB","Hold RB","Hold LT","Hold RT","Weapon Mode Hold","Class Mode Hold"];
     static var HOLD_MOD:Array<Int>=[-1,4,6,3,5,-1,-1];
     static var HOLD_MODE:Array<Int>=[-1,-1,-1,-1,-1,0,1];
     /** The A/B switch only touches these confirm / cancel actions. */
@@ -145,29 +145,32 @@ class Remap {
         return out.join(" | ");
     }
     static function intField(raw:Dynamic,field:String):Int {
-        try {var v:Dynamic=HlxRuntime.resolveField(raw,field);if(v!=null&&Std.isOfType(v,Int)){var i:Int=v;return i;}} catch(_:Dynamic){}
+        try {var v:Dynamic=NativeBindings.field(raw,field);if(v!=null&&Std.isOfType(v,Int)){var i:Int=v;return i;}} catch(_:Dynamic){}
         return -1;
     }
     static function padName(p:Dynamic):String {
         if(p==null) return "";
-        try {return (cast p:gamepad.PadInputCode).getConstructorName();} catch(_:Dynamic){}
+        try {
+            var name=controllerremap.ui.ByteUtil.materialize((cast p:gamepad.PadInputCode).getConstructorName());
+            if(name!="")return name;
+        }catch(_:Dynamic){}
+        // Compare with the actual game constants when enum metadata is unavailable.
+        var type=HlxRuntime.resolveType("gamepad.PadInputCode");
+        for(name in PADS)if(HlxRuntime.resolveStaticField(type,name)==p)return name;
         return "";
     }
     /** One engine read of an action: its pad entries, and the raw keyboard entries (kept as they are). */
     static function readBoth(id:String,strict:Bool=false):{pads:Array<Pad>,keys:Array<Dynamic>} {
         var pads:Array<Pad>=[];var keys:Array<Dynamic>=[];
         try {
-            var list=lib.Input.getBindings(id);
-            if(list==null||list.length<0||list.length>32)throw "Unreadable bindings for "+id;
-            if(list!=null&&list.length>=0&&list.length<=32){
-                // getBindings returns shared scratch storage: copy everything out before the next engine call.
-                var raws:Array<Dynamic>=[];for(i in 0...list.length) raws.push(list.getDyn(i));
-                for(raw in raws){
-                    if(raw==null) continue;
-                    var name=padName(HlxRuntime.resolveField(raw,"padCode"));
-                    if(name!="") pads.push({pad:name,mod:intField(raw,"modifier"),mode:intField(raw,"mode")});
-                    else if(HlxRuntime.resolveField(raw,"code")!=null)keys.push(raw);
-                }
+            for(raw in NativeBindings.entries(id)){
+                if(raw==null)continue;
+                var code=NativeBindings.field(raw,"padCode");
+                if(code!=null){
+                    var name=padName(code);
+                    if(name=="")throw "Unknown controller button for "+id;
+                    pads.push({pad:name,mod:intField(raw,"modifier"),mode:intField(raw,"mode")});
+                }else if(NativeBindings.field(raw,"code")!=null)keys.push(raw);
             }
         } catch(e:Dynamic){if(strict)throw e;}
         return {pads:pads,keys:keys};
@@ -197,24 +200,31 @@ class Remap {
         if(ready||now<nextTry) return;
         nextTry=now+1;
         try {
-            var seen=new Map<String,Bool>();var all:Array<String>=[];
-            for(map in [lib.Input.userBinds,lib.Input.defaultBinds]){
-                if(map==null) continue;var keys=map.keys();if(keys==null) continue;var n=0;
-                while(keys.hasNext()){
-                    if(++n>1024) break;var id=Std.string(keys.next());
-                    if(!seen.exists(id)){seen.set(id,true);all.push(id);}
-                }
+            var all=NativeBindings.actionIds();
+            if(all.length==0){status="Waiting for native input actions. Retrying...";return;}
+            var found:Array<String>=[];
+            var snapshot=new Map<String,Array<Pad>>();
+            var problem="";
+            for(direct in [false,true]){
+                NativeBindings.direct=direct;
+                found=[];snapshot=new Map();
+                try {
+                    for(id in all){
+                        var pads=readPads(id,true);
+                        if(pads.length>0){found.push(id);snapshot.set(id,pads);}
+                    }
+                    if(found.length>0)break;
+                    problem="No controller buttons in "+all.length+" actions";
+                }catch(e:Dynamic){found=[];problem=Std.string(e);}
             }
-            if(all.length==0) return;
-            all.sort(function(a,b)return a<b?-1:(a>b?1:0));
-            allIds=all;
+            if(found.length==0){status="Waiting for bindings: "+problem+". Retrying...";return;}
+            allIds=all;ids=found;baseline=snapshot;
             NativeBindings.observeFamilies(allIds);
-            ids=[];baseline=new Map();
-            for(id in all){var r=readBoth(id);if(r.pads.length>0){ids.push(id);baseline.set(id,r.pads);}}
-            if(ids.length==0) return;
             native=new NativeBindings();
-            ready=true;
             refreshRows();
+            ready=true;
+            trace("ControllerRemap: "+ids.length+" controller actions / "+allIds.length+" native actions via "
+                +(NativeBindings.catalogIds?"input catalog":"default keys")+" + "+(NativeBindings.direct?"binding maps":"getBindings"));
             loadSettings();listProfiles();
             if(activeProfile!="") loadProfile(activeProfile); else apply();
             if(status=="Starting...") status="Ready. "+ids.length+" pad actions found.";
@@ -358,7 +368,7 @@ class Remap {
         } catch(_:Dynamic){}
         profiles=out;
     }
-    static function entries(pads:Array<Pad>):Array<Dynamic> return [for(p in pads) {pad:p.pad,modifier:p.mod,mode:p.mode}];
+    static function entries(pads:Array<Pad>):Array<Dynamic> return [for(p in pads) {pad:controllerremap.ui.ByteUtil.materialize(p.pad),modifier:p.mod,mode:p.mode}];
 
     public static function saveProfile(raw:String):Bool {
         if(pendingEdit!=null){status="Resolve the binding conflict before saving a profile.";return false;}
@@ -369,7 +379,9 @@ class Remap {
             var actions:Array<Dynamic>=[];
             var keys=[for(k in overrides.keys()) k];keys.sort(function(a,b)return a<b?-1:(a>b?1:0));
             for(id in keys) actions.push({action:id,entries:entries(overrides.get(id))});
-            atomicWrite(PROFILES+"/"+name+".json",haxe.Json.stringify({format:"controllerremap.profile.v1",name:name,swapConfirmCancel:swapAB,actions:actions},null,"  "));
+            var json=haxe.Json.stringify({format:"controllerremap.profile.v1",name:name,swapConfirmCancel:swapAB,actions:actions},null,"  ");
+            Profile.decode(json,ids,PADS); // Never replace a saved profile with data the loader rejects.
+            atomicWrite(PROFILES+"/"+name+".json",json);
             activeProfile=name;dirty=false;listProfiles();
             status="Saved profile \""+name+"\" ("+actions.length+" customized action"+(actions.length==1?"":"s")+").";
             saveSettings();
